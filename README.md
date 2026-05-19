@@ -74,7 +74,9 @@ HandleOrderPlaced listener
 | GET | `/api/v1/orders` | ✓ | List authenticated user's orders |
 | POST | `/api/v1/orders` | ✓ | Create a new order |
 | GET | `/api/v1/orders/{id}` | ✓ | Get order details |
+| PATCH | `/api/v1/orders/{id}` | ✓ | Update order status |
 | GET | `/api/v1/products` | ✓ | List active products |
+| POST | `/api/v1/products` | ✓ | Create a new product |
 | GET | `/api/v1/products/{id}` | ✓ | Get product details |
 
 All endpoints return JSON. Authentication uses `Authorization: Bearer <token>`.
@@ -196,7 +198,22 @@ curl -X POST http://localhost:8080/api/v1/auth/register \
 curl -X POST http://localhost:8080/api/v1/orders \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{"items":[{"product_id":1,"quantity":2,"unit_price":49.99}]}'
+  -d '{"currency":"EUR","items":[{"product_id":1,"quantity":2,"unit_price":49.99}]}'
+```
+
+**Complete an Order:**
+```bash
+# Step 1 — move to processing
+curl -X PATCH http://localhost:8080/api/v1/orders/1 \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"processing"}'
+
+# Step 2 — mark as completed
+curl -X PATCH http://localhost:8080/api/v1/orders/1 \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"completed"}'
 ```
 
 ---
@@ -208,8 +225,6 @@ curl -X POST http://localhost:8080/api/v1/orders \
 - Real payment gateway integration (Stripe/PayPal)
 - Real ERP integration (SAP/NetSuite)
 - Webhook subscription management (dynamic URLs)
-- Order status state machine
 - Event sourcing for audit trail
 - API versioning strategy (v2)
 - Rate limiting per user
-- OpenAPI / Swagger documentation
