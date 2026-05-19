@@ -1,0 +1,1260 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "Commerce Core API",
+        "description": "## Overview\nREST API for the Commerce Core processing backend.\n\nAll responses are JSON. Authenticated endpoints require a **Bearer token**\nobtained via `POST /api/v1/auth/login` or `POST /api/v1/auth/register`.\n\n### Authentication flow\n1. Register or log in to receive a token.\n2. Click **Authorize** (top right) and enter the token.\n3. All protected endpoints will be called with `Authorization: Bearer <token>`.\n\n### Error format\n```json\n{ \"message\": \"Human-readable description\" }\n```\nValidation errors include a `errors` object with field-level messages.",
+        "contact": {
+            "name": "Commerce Core",
+            "email": "api@commerce-core.dev"
+        },
+        "version": "1.0.0"
+    },
+    "servers": [
+        {
+            "url": "http://laravel-commerce-core.test",
+            "description": "Local — Herd"
+        },
+        {
+            "url": "http://localhost:8000",
+            "description": "Local — artisan serve"
+        },
+        {
+            "url": "http://localhost:8080",
+            "description": "Local — Docker (Nginx)"
+        }
+    ],
+    "paths": {
+        "/api/v1/products": {
+            "get": {
+                "tags": [
+                    "Products"
+                ],
+                "summary": "List active products",
+                "description": "Returns a paginated list of all active products ordered alphabetically by name. Each product includes its current inventory levels (`quantity_available` and `quantity_reserved`).",
+                "operationId": "productIndex",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Page number (1-indexed).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 1,
+                            "minimum": 1
+                        },
+                        "example": 1
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated product list with inventory.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedProducts"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Token missing or expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnauthenticatedError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Products"
+                ],
+                "summary": "Create a new product",
+                "description": "Creates a product and its initial inventory record in a single transaction. The `sku` must be unique across all products.",
+                "operationId": "productStore",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "sku",
+                                    "name",
+                                    "price",
+                                    "quantity_available"
+                                ],
+                                "properties": {
+                                    "sku": {
+                                        "description": "Unique stock-keeping unit code.",
+                                        "type": "string",
+                                        "example": "SKU-AB1234",
+                                        "maxLength": 100
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Wireless Headphones Pro",
+                                        "maxLength": 255
+                                    },
+                                    "description": {
+                                        "type": "string",
+                                        "example": "Over-ear, 40 h battery life.",
+                                        "nullable": true,
+                                        "maxLength": 2000
+                                    },
+                                    "price": {
+                                        "type": "number",
+                                        "format": "float",
+                                        "example": 49.99,
+                                        "minimum": 0.01
+                                    },
+                                    "is_active": {
+                                        "type": "boolean",
+                                        "example": true,
+                                        "default": true
+                                    },
+                                    "quantity_available": {
+                                        "description": "Initial stock level.",
+                                        "type": "integer",
+                                        "example": 100,
+                                        "minimum": 0
+                                    }
+                                },
+                                "type": "object"
+                            },
+                            "example": {
+                                "sku": "SKU-AB1234",
+                                "name": "Wireless Headphones Pro",
+                                "description": "Over-ear, 40 h battery life.",
+                                "price": 49.99,
+                                "is_active": true,
+                                "quantity_available": 100
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Product created with inventory.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Product"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Token missing or expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnauthenticatedError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed — e.g. duplicate SKU or missing required field.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/products/{product}": {
+            "get": {
+                "tags": [
+                    "Products"
+                ],
+                "summary": "Get a single product",
+                "description": "Returns the product with its inventory record. Route model binding resolves the product by primary key.",
+                "operationId": "productShow",
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "description": "The product ID.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 7
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Product detail with inventory.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Product"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Token missing or expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnauthenticatedError"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Product not found.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/orders": {
+            "get": {
+                "tags": [
+                    "Orders"
+                ],
+                "summary": "List the authenticated user's orders",
+                "description": "Returns a paginated collection of orders belonging to the current user, ordered newest-first. Items and their product snapshots are included in each result.",
+                "operationId": "orderIndex",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Page number (1-indexed).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 1,
+                            "minimum": 1
+                        },
+                        "example": 1
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated order list.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedOrders"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Token missing or expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnauthenticatedError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Orders"
+                ],
+                "summary": "Place a new order",
+                "description": "Creates an order and synchronously fires the `OrderPlaced` event,\nwhich dispatches four background jobs:\n\n| Job | Queue | Responsibility |\n|-----|-------|----------------|\n| `ReserveInventoryJob` | `inventory` | Atomically deducts stock |\n| `ProcessPaymentJob` | `payments` | Charges the payment gateway |\n| `SendOrderToErpJob` | `erp` | Syncs order to ERP, generates invoice |\n| `SendWebhookJob` | `webhooks` | POSTs signed event to configured URL |",
+                "operationId": "orderStore",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "currency",
+                                    "items"
+                                ],
+                                "properties": {
+                                    "currency": {
+                                        "description": "ISO 4217 currency code.",
+                                        "type": "string",
+                                        "example": "EUR",
+                                        "maxLength": 3,
+                                        "minLength": 3
+                                    },
+                                    "notes": {
+                                        "description": "Optional free-text note attached to the order.",
+                                        "type": "string",
+                                        "example": "Please gift-wrap.",
+                                        "nullable": true,
+                                        "maxLength": 1000
+                                    },
+                                    "items": {
+                                        "description": "At least one line item is required.",
+                                        "type": "array",
+                                        "items": {
+                                            "$ref": "#/components/schemas/OrderItemInput"
+                                        },
+                                        "minItems": 1
+                                    }
+                                },
+                                "type": "object"
+                            },
+                            "example": {
+                                "currency": "EUR",
+                                "notes": "Please gift-wrap.",
+                                "items": [
+                                    {
+                                        "product_id": 7,
+                                        "quantity": 2,
+                                        "unit_price": 49.99
+                                    },
+                                    {
+                                        "product_id": 12,
+                                        "quantity": 1,
+                                        "unit_price": 9.99
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Order created. Background jobs queued.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Order"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Token missing or expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnauthenticatedError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed — e.g. unknown product_id or quantity out of range.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/orders/{order}": {
+            "get": {
+                "tags": [
+                    "Orders"
+                ],
+                "summary": "Get a single order",
+                "description": "Returns the order with its full item list, product snapshots, and payment record. Returns 403 if the order belongs to a different user.",
+                "operationId": "orderShow",
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "description": "The order ID.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 42
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Order detail with items and payment.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Order"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Token missing or expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnauthenticatedError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Order exists but belongs to a different user.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenError"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Order not found.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Orders"
+                ],
+                "summary": "Update order status",
+                "description": "Transitions the order to a new status. Only the order owner may update their own order.\n\n**Allowed transitions:**\n\n| From | To |\n|------|----|\n| `pending` | `processing`, `cancelled` |\n| `processing` | `completed`, `cancelled` |\n| `completed` | — (terminal) |\n| `cancelled` | — (terminal) |",
+                "operationId": "orderUpdate",
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "description": "The order ID.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 42
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "status"
+                                ],
+                                "properties": {
+                                    "status": {
+                                        "description": "The target status.",
+                                        "type": "string",
+                                        "example": "completed",
+                                        "enum": [
+                                            "pending",
+                                            "processing",
+                                            "completed",
+                                            "cancelled"
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Status updated. Returns the updated order.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Order"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Token missing or expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnauthenticatedError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Order belongs to a different user.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenError"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Order not found.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid status value or transition not allowed (e.g. completed → pending).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/auth/login": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Log in and receive a token",
+                "description": "Validates credentials and issues a new Sanctum personal access token. Each call creates a fresh token; previously issued tokens remain valid until explicitly revoked.",
+                "operationId": "authLogin",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "email",
+                                    "password"
+                                ],
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "example": "jane@example.com"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "format": "password",
+                                        "example": "secure-pass-123!"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Authenticated. Use the returned `token` as `Authorization: Bearer <token>`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Credentials do not match any account.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnauthenticatedError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed — email or password field missing.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/logout": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Revoke the current access token",
+                "description": "Permanently deletes the token used in this request. Subsequent requests using the same token will receive 401.",
+                "operationId": "authLogout",
+                "responses": {
+                    "204": {
+                        "description": "Token revoked. No content returned."
+                    },
+                    "401": {
+                        "description": "No valid token provided.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnauthenticatedError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/auth/register": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Register a new account",
+                "description": "Creates a user and returns a Sanctum personal access token. The token must be included as a `Bearer` token on all subsequent authenticated requests.",
+                "operationId": "authRegister",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "email",
+                                    "password",
+                                    "password_confirmation"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "description": "Full display name.",
+                                        "type": "string",
+                                        "example": "Jane Doe",
+                                        "maxLength": 255
+                                    },
+                                    "email": {
+                                        "description": "Must be unique across all accounts.",
+                                        "type": "string",
+                                        "format": "email",
+                                        "example": "jane@example.com"
+                                    },
+                                    "password": {
+                                        "description": "Must satisfy Laravel's default password rules (min 8 chars).",
+                                        "type": "string",
+                                        "format": "password",
+                                        "example": "secure-pass-123!"
+                                    },
+                                    "password_confirmation": {
+                                        "description": "Must match `password`.",
+                                        "type": "string",
+                                        "format": "password",
+                                        "example": "secure-pass-123!"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Account created. Use the returned `token` to authenticate.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed — e.g. email already taken or passwords do not match.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ValidationError": {
+                "description": "HTTP 422 — one or more fields failed validation.",
+                "required": [
+                    "message",
+                    "errors"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "example": "The currency field must be 3 characters."
+                    },
+                    "errors": {
+                        "description": "Map of field name → array of error strings.",
+                        "type": "object",
+                        "example": {
+                            "currency": [
+                                "The currency field must be 3 characters."
+                            ],
+                            "items": [
+                                "The items field is required."
+                            ]
+                        },
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "UnauthenticatedError": {
+                "description": "HTTP 401 — missing or expired token.",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "example": "Unauthenticated."
+                    }
+                },
+                "type": "object"
+            },
+            "ForbiddenError": {
+                "description": "HTTP 403 — authenticated but not authorised.",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "example": "Access denied."
+                    }
+                },
+                "type": "object"
+            },
+            "NotFoundError": {
+                "description": "HTTP 404 — resource does not exist.",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "example": "No query results for model [Order] 999."
+                    }
+                },
+                "type": "object"
+            },
+            "AuthResponse": {
+                "description": "Returned by register and login.",
+                "required": [
+                    "token",
+                    "user"
+                ],
+                "properties": {
+                    "token": {
+                        "description": "Sanctum personal access token.",
+                        "type": "string",
+                        "example": "1|Abc123XYZ"
+                    },
+                    "user": {
+                        "required": [
+                            "id",
+                            "name",
+                            "email"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer",
+                                "example": 1
+                            },
+                            "name": {
+                                "type": "string",
+                                "example": "Jane Doe"
+                            },
+                            "email": {
+                                "type": "string",
+                                "format": "email",
+                                "example": "jane@example.com"
+                            }
+                        },
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            },
+            "Inventory": {
+                "description": "Real-time stock levels for a product.",
+                "required": [
+                    "quantity_available",
+                    "quantity_reserved"
+                ],
+                "properties": {
+                    "quantity_available": {
+                        "description": "Units that can be ordered right now.",
+                        "type": "integer",
+                        "example": 120
+                    },
+                    "quantity_reserved": {
+                        "description": "Units held by pending orders.",
+                        "type": "integer",
+                        "example": 5
+                    }
+                },
+                "type": "object"
+            },
+            "Product": {
+                "description": "A purchasable product from the catalogue.",
+                "required": [
+                    "id",
+                    "sku",
+                    "name",
+                    "price",
+                    "is_active"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 7
+                    },
+                    "sku": {
+                        "description": "Unique stock-keeping unit code.",
+                        "type": "string",
+                        "example": "SKU-AB1234"
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "Wireless Headphones Pro"
+                    },
+                    "description": {
+                        "type": "string",
+                        "example": "Over-ear, 40 h battery life.",
+                        "nullable": true
+                    },
+                    "price": {
+                        "description": "Decimal price string.",
+                        "type": "string",
+                        "example": "49.99"
+                    },
+                    "is_active": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "inventory": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Inventory"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "OrderItemInput": {
+                "description": "One line item inside a new-order request.",
+                "required": [
+                    "product_id",
+                    "quantity",
+                    "unit_price"
+                ],
+                "properties": {
+                    "product_id": {
+                        "description": "Must reference an existing product.",
+                        "type": "integer",
+                        "example": 7
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "example": 2,
+                        "maximum": 9999,
+                        "minimum": 1
+                    },
+                    "unit_price": {
+                        "description": "Price agreed at checkout. Stored as-is; no server-side recalculation.",
+                        "type": "number",
+                        "format": "float",
+                        "example": 49.99,
+                        "minimum": 0.01
+                    }
+                },
+                "type": "object"
+            },
+            "OrderItem": {
+                "description": "A line item stored on an order.",
+                "required": [
+                    "id",
+                    "product_id",
+                    "quantity",
+                    "unit_price",
+                    "total_price"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "product_id": {
+                        "type": "integer",
+                        "example": 7
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "example": 2
+                    },
+                    "unit_price": {
+                        "description": "Price per unit at time of order.",
+                        "type": "string",
+                        "example": "49.99"
+                    },
+                    "total_price": {
+                        "description": "unit_price × quantity.",
+                        "type": "string",
+                        "example": "99.98"
+                    },
+                    "product": {
+                        "description": "Included when the product relation is eager-loaded.",
+                        "properties": {
+                            "id": {
+                                "type": "integer",
+                                "example": 7
+                            },
+                            "sku": {
+                                "type": "string",
+                                "example": "SKU-AB1234"
+                            },
+                            "name": {
+                                "type": "string",
+                                "example": "Wireless Headphones Pro"
+                            }
+                        },
+                        "type": "object",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "Order": {
+                "description": "A customer order and its line items.",
+                "required": [
+                    "id",
+                    "status",
+                    "status_label",
+                    "total_amount",
+                    "currency",
+                    "created_at",
+                    "updated_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 42
+                    },
+                    "status": {
+                        "description": "Machine-readable status value.",
+                        "type": "string",
+                        "example": "pending",
+                        "enum": [
+                            "pending",
+                            "processing",
+                            "completed",
+                            "cancelled"
+                        ]
+                    },
+                    "status_label": {
+                        "description": "Human-readable status label.",
+                        "type": "string",
+                        "example": "Pending"
+                    },
+                    "total_amount": {
+                        "description": "Sum of all item total_prices.",
+                        "type": "string",
+                        "example": "99.98"
+                    },
+                    "currency": {
+                        "type": "string",
+                        "example": "EUR",
+                        "maxLength": 3,
+                        "minLength": 3
+                    },
+                    "notes": {
+                        "type": "string",
+                        "example": "Please gift-wrap.",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-05-19T10:00:00+00:00"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-05-19T10:01:00+00:00"
+                    },
+                    "items": {
+                        "description": "Included when the items relation is eager-loaded.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrderItem"
+                        },
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "PaginatedOrders": {
+                "description": "Paginated list of orders (Laravel ResourceCollection format).",
+                "required": [
+                    "data",
+                    "links",
+                    "meta"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Order"
+                        }
+                    },
+                    "links": {
+                        "required": [
+                            "first",
+                            "last",
+                            "prev",
+                            "next"
+                        ],
+                        "properties": {
+                            "first": {
+                                "type": "string",
+                                "example": "http://localhost:8000/api/v1/orders?page=1",
+                                "nullable": true
+                            },
+                            "last": {
+                                "type": "string",
+                                "example": "http://localhost:8000/api/v1/orders?page=3",
+                                "nullable": true
+                            },
+                            "prev": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "next": {
+                                "type": "string",
+                                "example": "http://localhost:8000/api/v1/orders?page=2",
+                                "nullable": true
+                            }
+                        },
+                        "type": "object"
+                    },
+                    "meta": {
+                        "required": [
+                            "current_page",
+                            "last_page",
+                            "per_page",
+                            "total"
+                        ],
+                        "properties": {
+                            "current_page": {
+                                "type": "integer",
+                                "example": 1
+                            },
+                            "last_page": {
+                                "type": "integer",
+                                "example": 3
+                            },
+                            "per_page": {
+                                "type": "integer",
+                                "example": 15
+                            },
+                            "from": {
+                                "type": "integer",
+                                "example": 1,
+                                "nullable": true
+                            },
+                            "to": {
+                                "type": "integer",
+                                "example": 15,
+                                "nullable": true
+                            },
+                            "total": {
+                                "type": "integer",
+                                "example": 42
+                            }
+                        },
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            },
+            "PaginatedProducts": {
+                "description": "Paginated list of products (Laravel ResourceCollection format).",
+                "required": [
+                    "data",
+                    "links",
+                    "meta"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Product"
+                        }
+                    },
+                    "links": {
+                        "required": [
+                            "first",
+                            "last",
+                            "prev",
+                            "next"
+                        ],
+                        "properties": {
+                            "first": {
+                                "type": "string",
+                                "example": "http://localhost:8000/api/v1/products?page=1",
+                                "nullable": true
+                            },
+                            "last": {
+                                "type": "string",
+                                "example": "http://localhost:8000/api/v1/products?page=5",
+                                "nullable": true
+                            },
+                            "prev": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "next": {
+                                "type": "string",
+                                "example": "http://localhost:8000/api/v1/products?page=2",
+                                "nullable": true
+                            }
+                        },
+                        "type": "object"
+                    },
+                    "meta": {
+                        "required": [
+                            "current_page",
+                            "last_page",
+                            "per_page",
+                            "total"
+                        ],
+                        "properties": {
+                            "current_page": {
+                                "type": "integer",
+                                "example": 1
+                            },
+                            "last_page": {
+                                "type": "integer",
+                                "example": 5
+                            },
+                            "per_page": {
+                                "type": "integer",
+                                "example": 20
+                            },
+                            "from": {
+                                "type": "integer",
+                                "example": 1,
+                                "nullable": true
+                            },
+                            "to": {
+                                "type": "integer",
+                                "example": 20,
+                                "nullable": true
+                            },
+                            "total": {
+                                "type": "integer",
+                                "example": 98
+                            }
+                        },
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        "securitySchemes": {
+            "sanctum": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "Token",
+                "description": "Sanctum token — obtain via POST /api/v1/auth/login"
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "Auth",
+            "description": "Registration, login and token revocation. **No authentication required** for register and login."
+        },
+        {
+            "name": "Orders",
+            "description": "Create and inspect orders. Each order triggers an asynchronous pipeline: inventory reservation → payment processing → ERP sync → webhook notification."
+        },
+        {
+            "name": "Products",
+            "description": "Browse the active product catalogue. Each product includes real-time inventory availability."
+        }
+    ]
+}
