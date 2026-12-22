@@ -9,10 +9,14 @@ use App\Domains\Orders\Services\OrderService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
+use Tests\TestCase;
 
-uses(RefreshDatabase::class);
+uses(TestCase::class, RefreshDatabase::class);
 
 it('creates an order and items within a transaction', function () {
+    Queue::fake();
+
     $user = User::factory()->create();
     $product = Product::factory()->create(['price' => 50.00]);
     InventoryItem::create(['product_id' => $product->id, 'quantity_available' => 10]);
@@ -38,7 +42,7 @@ it('creates an order and items within a transaction', function () {
 });
 
 it('fires the OrderPlaced event after order creation', function () {
-    Event::fake();
+    Event::fake([OrderPlaced::class]);
 
     $user = User::factory()->create();
     $product = Product::factory()->create();

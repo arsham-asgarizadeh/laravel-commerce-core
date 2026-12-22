@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
@@ -59,11 +60,16 @@ it('rejects login with wrong password', function () {
 
 it('logs out and revokes the token', function () {
     $user = User::factory()->create();
-    $token = $user->createToken('auth-token')->plainTextToken;
+    $accessToken = $user->createToken('auth-token');
+    $token = $accessToken->plainTextToken;
 
     $this->withToken($token)
         ->postJson('/api/v1/auth/logout')
         ->assertNoContent();
+
+    $this->assertDatabaseMissing('personal_access_tokens', ['id' => $accessToken->accessToken->id]);
+
+    Auth::forgetGuards();
 
     $this->withToken($token)
         ->getJson('/api/v1/orders')

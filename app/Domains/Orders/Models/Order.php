@@ -7,6 +7,8 @@ namespace App\Domains\Orders\Models;
 use App\Domains\Orders\Enums\OrderStatus;
 use App\Domains\Payments\Models\Payment;
 use App\Models\User;
+use Database\Factories\OrderFactory;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property OrderStatus $status
  * @property-read Collection<int, OrderItem> $items
  */
+#[UseFactory(OrderFactory::class)]
 class Order extends Model
 {
     use HasFactory;
