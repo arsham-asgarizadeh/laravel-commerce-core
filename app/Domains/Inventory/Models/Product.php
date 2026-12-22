@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Domains\Inventory\Models;
 
 use App\Domains\Orders\Models\OrderItem;
+use Database\Factories\ProductFactory;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** @property-read InventoryItem|null $inventory */
+#[UseFactory(ProductFactory::class)]
 class Product extends Model
 {
     use HasFactory;
