@@ -123,7 +123,7 @@ class OrderController extends Controller
             new OA\Response(
                 response: 201,
                 description: 'Order created. Background jobs queued.',
-                content: new OA\JsonContent(ref: '#/components/schemas/Order')
+                content: new OA\JsonContent(properties: [new OA\Property(property: 'data', ref: '#/components/schemas/Order')], type: 'object')
             ),
             new OA\Response(
                 response: 401,
@@ -146,7 +146,7 @@ class OrderController extends Controller
 
         $order = $this->orderService->createOrder($dto);
 
-        return response()->json(new OrderResource($order), Response::HTTP_CREATED);
+        return (new OrderResource($order))->response()->setStatusCode(Response::HTTP_CREATED);
     }
 
     #[OA\Get(
@@ -170,7 +170,7 @@ class OrderController extends Controller
             new OA\Response(
                 response: 200,
                 description: 'Order detail with items and payment.',
-                content: new OA\JsonContent(ref: '#/components/schemas/Order')
+                content: new OA\JsonContent(properties: [new OA\Property(property: 'data', ref: '#/components/schemas/Order')], type: 'object')
             ),
             new OA\Response(
                 response: 401,
@@ -236,7 +236,7 @@ class OrderController extends Controller
             new OA\Response(
                 response: 200,
                 description: 'Status updated. Returns the updated order.',
-                content: new OA\JsonContent(ref: '#/components/schemas/Order')
+                content: new OA\JsonContent(properties: [new OA\Property(property: 'data', ref: '#/components/schemas/Order')], type: 'object')
             ),
             new OA\Response(
                 response: 401,
